@@ -1,0 +1,145 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidAvatar(avatar) {
+      return avatar is map
+        && avatar.keys().hasAll(['skinColor', 'hairStyle', 'hairColor', 'shirtColor', 'pantsColor', 'shoeColor', 'accessory'])
+        && avatar.keys().hasOnly(['skinColor', 'hairStyle', 'hairColor', 'shirtColor', 'pantsColor', 'shoeColor', 'accessory'])
+        && isValidHexColor(avatar.skinColor)
+        && avatar.hairStyle is string && avatar.hairStyle in ['spiky', 'bob', 'buns', 'cap', 'crown']
+        && isValidHexColor(avatar.hairColor)
+        && isValidHexColor(avatar.shirtColor)
+        && isValidHexColor(avatar.pantsColor)
+        && isValidHexColor(avatar.shoeColor)
+        && avatar.accessory is string && avatar.accessory in ['none', 'jetpack', 'wings', 'backpack', 'visor'];
+    }
+
+    function isValidPet(pet) {
+      return pet is map
+        && pet.keys().hasAll(['type', 'name', 'level', 'happiness'])
+        && pet.keys().hasOnly(['type', 'name', 'level', 'happiness'])
+        && pet.type is string && pet.type in ['none', 'robopup', 'bubblecat', 'stardragon']
+        && pet.name is string && pet.name.size() >= 1 && pet.name.size() <= 20
+        && pet.level is int && pet.level >= 1 && pet.level <= 99
+        && pet.happiness is int && pet.happiness >= 0 && pet.happiness <= 100;
+    }
+
+    function isValidUserSave(data) {
+      return data is map
+        && data.keys().hasAll(['uid', 'nickname', 'coins', 'gems', 'xp', 'avatar', 'pet', 'ownedItems', 'houseItems', 'bestObbyTime', 'pizzasDelivered', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'nickname', 'coins', 'gems', 'xp', 'avatar', 'pet', 'ownedItems', 'houseItems', 'bestObbyTime', 'pizzasDelivered', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 24
+        && data.coins is int && data.coins >= 0 && data.coins <= 10000000
+        && data.gems is int && data.gems >= 0 && data.gems <= 1000000
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && isValidAvatar(data.avatar)
+        && isValidPet(data.pet)
+        && data.ownedItems is list && data.ownedItems.size() <= 64
+        && (data.ownedItems.size() == 0 || (data.ownedItems[0] is string && data.ownedItems[0].size() <= 48))
+        && data.houseItems is list && data.houseItems.size() <= 40
+        && (data.houseItems.size() == 0 || data.houseItems[0] is map)
+        && (data.bestObbyTime == null || (data.bestObbyTime is number && data.bestObbyTime >= 0 && data.bestObbyTime <= 3600))
+        && data.pizzasDelivered is int && data.pizzasDelivered >= 0 && data.pizzasDelivered <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlazaProfile(data) {
+      return data is map
+        && data.keys().hasAll(['uid', 'nickname', 'avatar', 'petType', 'xp', 'bestObbyTime', 'pizzasDelivered', 'lastEmote', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'nickname', 'avatar', 'petType', 'xp', 'bestObbyTime', 'pizzasDelivered', 'lastEmote', 'isPublic', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 24
+        && isValidAvatar(data.avatar)
+        && data.petType is string && data.petType in ['none', 'robopup', 'bubblecat', 'stardragon']
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && (data.bestObbyTime == null || (data.bestObbyTime is number && data.bestObbyTime >= 0 && data.bestObbyTime <= 3600))
+        && data.pizzasDelivered is int && data.pizzasDelivered >= 0 && data.pizzasDelivered <= 1000000
+        && data.lastEmote is string && data.lastEmote.size() <= 20
+        && data.isPublic == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Owner-only Player Save Collection (Strict PII & Progress Isolation)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserSave(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserSave(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nickname', 'coins', 'gems', 'xp', 'avatar', 'pet', 'ownedItems', 'houseItems', 'bestObbyTime', 'pizzasDelivered', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Public Non-PII Plaza Profiles & Leaderboard Collection
+    match /plazaProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && resource.data.isPublic == true;
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidPlazaProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidPlazaProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nickname', 'avatar', 'petType', 'xp', 'bestObbyTime', 'pizzasDelivered', 'lastEmote', 'isPublic', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

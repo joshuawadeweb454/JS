@@ -1,0 +1,145 @@
+{
+  "entities": {
+    "UserSave": {
+      "title": "UserSave",
+      "description": "Private player progression, currency, avatar customization, pet state, and house furniture layout.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "coins": {
+          "type": "integer"
+        },
+        "gems": {
+          "type": "integer"
+        },
+        "xp": {
+          "type": "integer"
+        },
+        "avatar": {
+          "type": "object"
+        },
+        "pet": {
+          "type": "object"
+        },
+        "ownedItems": {
+          "type": "array"
+        },
+        "houseItems": {
+          "type": "array"
+        },
+        "bestObbyTime": {
+          "type": "number"
+        },
+        "pizzasDelivered": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "coins",
+        "gems",
+        "xp",
+        "avatar",
+        "pet",
+        "ownedItems",
+        "houseItems",
+        "pizzasDelivered",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlazaProfile": {
+      "title": "PlazaProfile",
+      "description": "Public non-PII social profile displayed in the SWIS Plaza and leaderboards.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "avatar": {
+          "type": "object"
+        },
+        "petType": {
+          "type": "string",
+          "enum": ["none", "robopup", "bubblecat", "stardragon"]
+        },
+        "xp": {
+          "type": "integer"
+        },
+        "bestObbyTime": {
+          "type": "number"
+        },
+        "pizzasDelivered": {
+          "type": "integer"
+        },
+        "lastEmote": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "avatar",
+        "petType",
+        "xp",
+        "pizzasDelivered",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserSave"
+      },
+      "description": "Owner-only player save document containing coins, gems, inventory, house layout, and avatar config."
+    },
+    "/plazaProfiles/{userId}": {
+      "schema": {
+        "$ref": "#/entities/PlazaProfile"
+      },
+      "description": "Public social plaza snapshot and leaderboard entry (strictly non-PII) for signed-in players."
+    }
+  }
+}

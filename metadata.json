@@ -1,0 +1,6 @@
+{
+  "name": "SWIS",
+  "description": "Explore the vibrant 3D social island of SWIS — customize your avatar, adopt adorable pets, decorate your dome pod, deliver hot pizzas, and race the Crazy Run obby!",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
